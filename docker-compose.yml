@@ -1,0 +1,18 @@
+services:
+  php-apache:
+    build:
+      context: .docker
+      dockerfile: Dockerfile
+    ports:
+      - "8080:80"
+    volumes:
+      - ./:/var/www/html
+      - .docker/php.ini:/usr/local/etc/php/php.ini
+
+  mysql:
+    image: mysql:5.7
+    environment:
+      MYSQL_DATABASE: mini_laravel
+      MYSQL_ROOT_PASSWORD: igrek001
+    volumes:
+      - ./.docker/init.sql:/docker-entrypoint-initdb.d/init.sql

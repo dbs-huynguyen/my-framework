@@ -1,0 +1,18 @@
+{
+    "name": "jokersnguyen998/my-framework",
+    "description": "Pure PHP Mini Framework",
+    "type": "project",
+    "license": "MIT",
+    "autoload": {
+        "psr-4": {
+            "Core\\": "core/",
+            "App\\": "app/"
+        },
+        "files": [
+            "core/Support/helpers.php"
+        ]
+    },
+    "require": {
+        "php": ">=8.1"
+    }
+}
