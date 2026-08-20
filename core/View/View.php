@@ -8,34 +8,31 @@ class View
 {
     protected string $viewPath;
     protected array $sections = [];
-    protected array $sectionStack = [];
     protected ?string $currentSection = null;
-    protected array $data = [];
+    protected ?string $extends = null;
 
     public function __construct(string $basePath)
     {
-        $this->viewPath = $basePath . '/resources/views';
+        $this->viewPath = rtrim($basePath, '/\\') . '/resources/views';
     }
 
-    /**
-     * Render view (hỗ trợ cả view thường + @extends)
-     */
     public function render(string $view, array $data = []): string
     {
-        $this->data = $data;
         $this->sections = [];
-        $this->sectionStack = [];
+        $this->extends = null;
         $this->currentSection = null;
 
         $content = $this->renderView($view, $data);
 
-        // Nếu view có @enxtends thì $content lúc này đã là layout đã được yield
+        if ($this->extends) {
+            $parent = $this->extends;
+            $this->extends = null;
+            return $this->renderView($parent, $data);
+        }
+
         return $content;
     }
 
-    /**
-     * Render một file view
-     */
     protected function renderView(string $view, array $data = []): string
     {
         $file = $this->getViewFile($view);
@@ -44,90 +41,183 @@ class View
             throw new Exception("View [{$view}] not found.");
         }
 
-        // Extract data thành biến
-        extract($this->data);
+        $content = file_get_contents($file);
+        $compiled = $this->compile($content);
 
-        // Bắt đầu buffer
-        ob_start();
-        include $file;
-        $content = ob_get_clean();
-
-        // Xử lý @extends nếu có
-        if (preg_match('/@extends\s*\(\s*[\'"](.+?)[\'"]\s*\)/', $content, $matches)) {
-            $parentView = $matches[1];
-
-            // Xóa dòng @extends
-            $content = preg_replace('/@extends\s*\(\s*[\'"](.+?)[\'"]\s*\)/', '', $content);
-
-            // Lấy tất cả @section
-            $this->parseSections($content);
-
-            // Render layout cha (các @yield sẽ lấy từ $this->sections)
-            return $this->renderView($parentView, $data);
-        }
-
-        // Xử lý @yield trong layout
-        $content = $this->replaceYields($content);
-
-        return $content;
+        return $this->evaluate($compiled, $data);
     }
 
-    protected function parseSections(string $content): void
+    protected function compile(string $content): string
     {
-        // Hỗ trợ @section('name') ... @endsection
-        preg_match_all(
-            '/@section\s*\(\s*[\'"](.+?)[\'"]\s*\)(.*?)@endsection/s',
-            $content,
-            $matches,
-            PREG_SET_ORDER,
-        );
+        $content = $this->compileCommentSyntax($content);
 
-        foreach ($matches as $match) {
-            $name = $match[1];
-            $sectionContent = trim($match[2]);
-            $this->sections[$name] = $sectionContent;
-        }
+        $content = $this->compileEchoSyntax($content);
 
-        // Hỗ trợ @section('name', 'nội dung ngắn')
-        preg_match_all(
-            '/@section\s*\(\s*[\'"](.+?)[\'"]\s*,\s*[\'"](.+?)[\'"]\s*\)/',
-            $content,
-            $matches,
-            PREG_SET_ORDER,
-        );
+        $content = $this->compilePhpSyntax($content);
 
-        foreach ($matches as $match) {
-            $this->sections[$match[1]] = $match[2];
-        }
+        $content = $this->compileIncludeSyntax($content);
+
+        $content = $this->compileExtendSyntax($content);
+
+        $content = $this->compileSectionSyntax($content);
+
+        $content = $this->compileYieldSyntax($content);
+
+        return $content;
     }
 
     /**
-     * Thay thế @yield('name') và @yield('name', 'default')
+     * Biên dịch cú pháp:
+     * - {{--  --}}
+     * - \<!--  --\>
      */
-    protected function replaceYields(string $content): string
+    protected function compileCommentSyntax(string $content): string
     {
-        // @yield('name', 'default')
+        $content = preg_replace('/{{--\s*(.*?)\s*--}}/s', '', $content);
+        $content = preg_replace('/<!--\s*(.*?)\s*-->/s', '', $content);
+        return $content;
+    }
+
+    /**
+     * Biên dịch cú pháp:
+     * - {!!  !!}
+     * - {{  }}
+     */
+    protected function compileEchoSyntax(string $content): string
+    {
+        $content = preg_replace(
+            '/\{!!\s*(.+?)\s*!!\}/s',
+            '<?php echo $1; ?>',
+            $content,
+        );
+        $content = preg_replace(
+            '/\{\{\s*(.+?)\s*\}\}/s',
+            "<?php echo htmlspecialchars((string)($1 ?? ''), ENT_QUOTES, 'UTF-8'); ?>",
+            $content,
+        );
+        return $content;
+    }
+
+    /**
+     * Biên dịch cú pháp:
+     * - @php ... @endphp
+     */
+    protected function compilePhpSyntax(string $content): string
+    {
+        $content = preg_replace(
+            '/@php(.*?)@endphp/s',
+            '<?php $1 ?>',
+            $content,
+        );
+        return $content;
+    }
+
+    /**
+     * Biên dịch cú pháp:
+     * - @include('view')
+     * - @include('view', [...])
+     */
+    protected function compileIncludeSyntax(string $content): string
+    {
         $content = preg_replace_callback(
-            '/@yield\s*\(\s*[\'"](.+?)[\'"]\s*,\s*[\'"](.+?)[\'"]\s*\)/',
-            function ($matches) {
-                $name = $matches[1];
-                $default = $matches[2];
-                return $this->sections[$name] ?? $default;
+            '/@include\s*\(\s*[\'"]([^\'"]+)[\'"]\s*(?:,\s*(.+?)\s*)?\)/s',
+            function ($m) {
+                $view = $m[1];
+                $extra = isset($m[2]) && trim($m[2]) !== '' ? trim($m[2]) : '[]';
+                return "<?php echo \$__view->renderInclude('{$view}', array_merge(\$__data, {$extra})); ?>";
             },
             $content,
         );
+        return $content;
+    }
 
-        // @yield('name')
-        $content = preg_replace_callback(
-            '/@yield\s*\(\s*[\'"](.+?)[\'"]\s*\)/',
-            function ($matches) {
-                $name = $matches[1];
-                return $this->sections[$name] ?? '';
-            },
+    /**
+     * Biên dịch cú pháp:
+     * - @extends('layout')
+     */
+    protected function compileExtendSyntax(string $content): string
+    {
+        $content = preg_replace(
+            '/@extends\s*\(\s*[\'"]([^\'"]+)[\'"]\s*\)/s',
+            "<?php \$__view->extends = '$1'; ?>",
+            $content,
+        );
+        return $content;
+    }
+
+    /**
+     * Biên dịch cú pháp:
+     * - @section('name') ... @endsection
+     * - @section('name', 'value')
+     */
+    protected function compileSectionSyntax(string $content): string
+    {
+        $content = preg_replace(
+            '/@section\s*\(\s*[\'"]([^\'"]+)[\'"]\s*\)(.*?)@endsection/s',
+            "<?php \$__view->startSection('$1'); ?>$2<?php \$__view->endSection(); ?>",
+            $content,
+        );
+
+        $content = preg_replace(
+            '/@section\s*\(\s*[\'"]([^\'"]+)[\'"]\s*,\s*[\'"]([^\'"]*)[\'"]\s*\)/s',
+            "<?php \$__view->sections['$1'] = '$2'; ?>",
             $content,
         );
 
         return $content;
+    }
+
+    /**
+     * Biên dịch cú pháp:
+     * - @yield('name', 'default')
+     * - @yield('name')
+     */
+    protected function compileYieldSyntax(string $content): string
+    {
+        $content = preg_replace(
+            '/@yield\s*\(\s*[\'"]([^\'"]+)[\'"]\s*,\s*[\'"]([^\'"]*)[\'"]\s*\)/s',
+            "<?php echo \$__view->sections['$1'] ?? '$2'; ?>",
+            $content,
+        );
+
+        $content = preg_replace(
+            '/@yield\s*\(\s*[\'"]([^\'"]+)[\'"]\s*\)/s',
+            "<?php echo \$__view->sections['$1'] ?? ''; ?>",
+            $content,
+        );
+
+        return $content;
+    }
+
+    protected function evaluate(string $compiled, array $data): string
+    {
+        $__view = $this;
+        $__data = $data;
+
+        extract($data);
+        ob_start();
+        eval ('?>' . $compiled);
+
+        return ob_get_clean();
+    }
+
+    public function renderInclude(string $view, array $data = []): string
+    {
+        return $this->renderView($view, $data);
+    }
+
+    public function startSection(string $name): void
+    {
+        $this->currentSection = $name;
+        ob_start();
+    }
+
+    public function endSection(): void
+    {
+        if ($this->currentSection !== null) {
+            $this->sections[$this->currentSection] = ob_get_clean();
+            $this->currentSection = null;
+        }
     }
 
     protected function getViewFile(string $view): string

@@ -60,34 +60,52 @@ abstract class Model
 
     // ==================== QUERY METHODS ====================
 
-    public static function all(): array
+    public static function query(): QueryBuilder
     {
         $table = static::getTable();
-        $stmt = static::db()->query("SELECT * FROM `{$table}`");
-        $rows = $stmt->fetchAll();
+        $pdo = Connection::getPdo();
+        return new QueryBuilder($pdo, $table, static::class);
+    }
 
-        return array_map(fn($row) => static::newFromBuilder($row), $rows);
+    public static function where(string $column, mixed $operator = null, mixed $value = null): QueryBuilder
+    {
+        return static::query()->where($column, $operator, $value);
+    }
+
+    public static function whereIn(string $column, array $vales): QueryBuilder
+    {
+        return static::query()->whereIn($column, $vales);
+    }
+
+
+    public static function orderBy(string $column, string $direction = 'ASC'): QueryBuilder
+    {
+        return static::query()->orderBy($column, $direction);
+    }
+
+    /**
+     * Cho phép QueryBuilder gọi
+     */
+    public static function newFromBuilder(array $attributes): static
+    {
+        $model = new static();
+        $model->attributes = $attributes;
+        $model->original = $attributes;
+        $model->exists = true;
+        return $model;
+    }
+
+    public static function all(): array
+    {
+        return static::query()->get();
     }
 
     public static function find(int|string $id): ?static
     {
-        $table = static::getTable();
-        $stmt = static::db()->prepare("SELECT * FROM `{$table}` WHERE `id` = ? LIMIT 1");
-        $stmt->execute([$id]);
-        $row = $stmt->fetch();
-
-        return $row ? static::newFromBuilder($row) : null;
+        return static::query()->where('id', $id)->first();
     }
 
-    public static function where(string $column, mixed $value): array
-    {
-        $table = static::getTable();
-        $stmt = static::db()->prepare("SELECT * FROM `{$table}` WHERE `{$column}` = ?");
-        $stmt->execute([$value]);
-        $rows = $stmt->fetchAll();
-
-        return array_map(fn($row) => static::newFromBuilder($row), $rows);
-    }
+    // ==================== MUTATION METHODS ====================
 
     public static function create(array $attributes): static
     {
@@ -189,18 +207,6 @@ abstract class Model
     {
         $this->fill($attributes);
         return $this->save();
-    }
-
-    /**
-     * Tạo instance từ dữ liệu database
-     */
-    protected static function newFromBuilder(array $attributes): static
-    {
-        $model = new static();
-        $model->attributes = $attributes;
-        $model->original = $attributes;
-        $model->exists = true;
-        return $model;
     }
 
 }

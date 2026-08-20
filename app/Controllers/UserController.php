@@ -11,7 +11,7 @@ class UserController extends Controller
 {
     public function index(Request $request): Response
     {
-        $users = User::all();
+        $users = User::whereIn('id', [1,2,3,4])->orderBy('id', 'DESC')->paginate(2);
         return view('user.index', [
             'title' => 'Danh sách người dùng',
             'users' => $users,
@@ -42,8 +42,6 @@ class UserController extends Controller
                 'email' => 'Địa chỉ email',
             ],
         );
-
-        dd($data);
 
         User::create([
             'name' => $data['name'],

@@ -20,7 +20,7 @@ $router->group(['middleware' => 'web'], function (Router $router) {
         $router->get('/create', 'UserController@create')->name('create');
         $router->post('/store', 'UserController@store')->name('store');
         $router->get('/{id}', 'UserController@show')->name('show');
-        // $router->put('/{id}', 'UserController@update')->name('update');
+        $router->put('/{id}', 'UserController@update')->name('update');
         $router->delete('/{id}', 'UserController@destroy')->name('delete');
     });
     $router->any('/error', function () {

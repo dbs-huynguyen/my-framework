@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= $title ?? 'Pure PHP Framework' ?></title>
+    <title>{{$title ?? 'Pure PHP Framework'}}</title>
     <style>
         body {
             font-family: system-ui, -apple-system, sans-serif;
@@ -37,8 +37,8 @@
 
 <body>
     <nav>
-        <a href="<?= route('home') ?>">Trang chủ</a>
-        <a href="<?= route('users.index') ?>">Danh sách người dùng</a>
+        <a href="{{route('home')}}">Trang chủ</a>
+        <a href="{{route('users.index')}}">Danh sách người dùng</a>
     </nav>
 
     <hr>
