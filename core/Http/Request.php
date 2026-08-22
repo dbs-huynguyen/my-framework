@@ -28,7 +28,21 @@ class Request
 
     public function method(): string
     {
-        return strtoupper($this->server['REQUEST_METHOD'] ?? 'GET');
+        $method = strtoupper($this->server['REQUEST_METHOD'] ?? 'GET');
+
+        // Method spoofing: chỉ cho phép khi request thật sự là POST
+        if ($method === 'POST') {
+            $spoofed = $this->input('_method') ?? $this->header('X-HTTP-Method-Override');
+
+            if ($spoofed) {
+                $spoofed = strtoupper($spoofed);
+                if (in_array($spoofed, ['PUT', 'PATCH', 'DELETE'])) {
+                    return $spoofed;
+                }
+            }
+        }
+
+        return $method;
     }
 
     public function uri(): string

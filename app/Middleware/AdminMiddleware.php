@@ -2,10 +2,10 @@
 
 namespace App\Middleware;
 
+use Closure;
 use Core\Http\Middleware\MiddlewareInterface;
 use Core\Http\Request;
 use Core\Http\Response;
-use Closure;
 
 class AdminMiddleware implements MiddlewareInterface
 {

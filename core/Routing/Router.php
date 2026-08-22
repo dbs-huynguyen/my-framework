@@ -55,7 +55,7 @@ class Router
     public function addRoute(string $method, string $uri, array|callable|string $action): Route
     {
         $uri = $this->applyGroupPrefix($uri);
-        // $uri = '/' . trim($uri, '/');
+        $uri = '/' . trim($uri, '/');
 
         // Áp dụng namespace
         $action = $this->applyGroupNamespace($action);
@@ -189,6 +189,7 @@ class Router
     {
         $method = $request->method();
         $path = $request->path();
+        $path = '/' . trim($path, '/');
         
         foreach ($this->routes as $route) {
             // Hỗ trợ ANY

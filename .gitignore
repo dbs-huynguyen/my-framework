@@ -24,7 +24,8 @@ Homestead.json
 /.phpunit.cache
 
 /public/build
-/storage/pail
+/storage/cache
+/storage/csv
 .env.backup
 .env.production
 .phpactor.json

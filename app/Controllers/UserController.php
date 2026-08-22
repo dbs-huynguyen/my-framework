@@ -2,7 +2,7 @@
 
 namespace App\Controllers;
 
-use App\Models\User;
+use App\Models\Database\User;
 use Core\Controller;
 use Core\Http\Request;
 use Core\Http\Response;

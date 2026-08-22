@@ -36,9 +36,20 @@
 </head>
 
 <body>
-    <nav>
+    <nav style="display:flex;">
         <a href="{{route('home')}}">Trang chủ</a>
-        <a href="{{route('users.index')}}">Danh sách người dùng</a>
+        <?php if (auth()->check()): ?>
+            <a href="{{route('products.index')}}">Danh sách sản phẩm</a>
+            <a href="{{route('users.index')}}">Danh sách người dùng</a>
+            <form action="{{route('logout')}}" method="post">
+                {!!csrf_field()!!}
+                {!!method_field('DELETE')!!}
+                <button type="submit">Đăng xuất</button>
+            </form>
+        <?php else: ?>
+            <a href="{{route('login')}}"><button>Đăng nhập</button></a>
+            <a href="{{route('register')}}"><button>Đăng ký</button></a>
+        <?php endif; ?>
     </nav>
 
     <hr>

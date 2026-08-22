@@ -1,5 +1,7 @@
 <?php
 
+use Core\Auth\AuthManager;
+use Core\Http\Client\PendingRequest;
 use Core\Http\Response;
 use Core\Routing\Router;
 use Core\Session\Session;
@@ -166,5 +168,34 @@ if (!function_exists('csrf_field')) {
     {
         $token = csrf_token();
         return '<input type="hidden" name="_token" value="' . htmlspecialchars($token) . '" />';
+    }
+}
+
+if (!function_exists('method_field')) {
+    function method_field(string $method): string
+    {
+        $method = strtoupper($method);
+        return '<input type="hidden" name="_method" value="' . htmlspecialchars($method) . '" />';
+    }
+}
+
+if (!function_exists('base_path')) {
+    function base_path(string $path = ''): string
+    {
+        return app()->basePath($path);
+    }
+}
+
+if (!function_exists('auth')) {
+    function auth(): AuthManager
+    {
+        return app(AuthManager::class);
+    }
+}
+
+if (!function_exists('http')) {
+    function http(): PendingRequest
+    {
+        return new PendingRequest();
     }
 }
