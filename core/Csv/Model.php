@@ -193,35 +193,65 @@ abstract class Model
      |  Query (chỉ đọc từ bộ nhớ)
      |-----------------------------------------------------------------*/
 
-    public static function all(): array
+    public static function query(): QueryBuilder
+    {
+        return new QueryBuilder(static::class);
+    }
+
+    public static function where(string $column, $operator = null, $value = null): QueryBuilder
+    {
+        return static::query()->where($column, $operator, $value);
+    }
+
+    public static function orWhere(string $column, $operator = null, $value = null): QueryBuilder
+    {
+        return static::query()->orWhere($column, $operator, $value);
+    }
+
+    public static function whereIn(string $column, array $values): QueryBuilder
+    {
+        return static::query()->whereIn($column, $values);
+    }
+
+    public function orderBy(string $column, string $direction = 'asc'): QueryBuilder
+    {
+        return static::query()->orderBy($column, $direction);
+    }
+
+    public static function latest(string $column = 'id'): QueryBuilder
+    {
+        return static::query()->latest($column);
+    }
+
+    public static function limit(int $value): QueryBuilder
+    {
+        return static::query()->limit($value);
+    }
+
+    public static function take(int $value): QueryBuilder
+    {
+        return static::query()->take($value);
+    }
+
+    public static function ensureLoadedPublic(): void
     {
         static::ensureLoaded();
-        return array_map(fn($row) => new static($row), static::$staticCache[static::$file]);
+    }
+
+    public static function getStaticCache(): array
+    {
+        static::ensureLoaded();
+        return static::$staticCache[static::$file] ?? [];
+    }
+
+    public static function all(): array
+    {
+        return static::query()->get();
     }
 
     public static function find($id): ?static
     {
-        static::ensureLoaded();
-
-        foreach (static::$staticCache[static::$file] as $row) {
-            if (($row[static::$primaryKey] ?? null) == $id) {
-                return new static($row);
-            }
-        }
-        return null;
-    }
-
-    public static function where(string $column, $value): array
-    {
-        static::ensureLoaded();
-
-        $result = [];
-        foreach (static::$staticCache[static::$file] as $row) {
-            if (($row[$column] ?? null) == $value) {
-                $result[] = new static($row);
-            }
-        }
-        return $result;
+        return static::query()->where('id', $id)->first();
     }
 
     /* -----------------------------------------------------------------
@@ -308,7 +338,6 @@ abstract class Model
 
         return true;
     }
-
 
     /* -----------------------------------------------------------------
      |  Commit – ghi xuống đĩa 1 lần

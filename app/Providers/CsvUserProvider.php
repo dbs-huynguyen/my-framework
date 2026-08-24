@@ -21,7 +21,7 @@ class CsvUserProvider implements UserProvider
         }
 
         foreach (User::all() as $user) {
-            if ($user['email'] === $email) {
+            if ($user->email === $email) {
                 return $user;
             }
         }

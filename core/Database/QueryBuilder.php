@@ -215,7 +215,6 @@ class QueryBuilder
         $originalSelects = $this->selects;
         $this->selects = ['COUNT(*) as aggregate'];
 
-        // Tạm bỏ limit/offset khi count
         $limit = $this->limit;
         $offset = $this->offset;
         $this->limit = null;
@@ -245,7 +244,6 @@ class QueryBuilder
         $page = max(1, $page);
 
         $total = $this->count();
-
         $this->limit($perPage)->offset(($page - 1) * $perPage);
         $items = $this->get();
 

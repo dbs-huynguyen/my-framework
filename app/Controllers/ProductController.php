@@ -57,6 +57,10 @@ class ProductController extends Controller
     public function show(Request $request, int $id): Response
     {
         $product = Product::find($id);
+        if ($product === null) {
+            flash('error', 'Sản phẩm không tồn tại.');
+            return redirect(route('products.index'));
+        }
         return view('product.show', [
             'title' => 'Thông tin chi tiết',
             'product' => $product,
@@ -82,6 +86,10 @@ class ProductController extends Controller
         );
 
         $product = Product::find($id);
+        if ($product === null) {
+            flash('error', 'Sản phẩm không tồn tại.');
+            return redirect(route('products.index'));
+        }
         $product->name = $data['name'];
         $product->price = $data['price'];
         $product->save();
@@ -91,7 +99,12 @@ class ProductController extends Controller
 
     public function destroy(Request $request, int $id): Response
     {
-        Product::find($id)->delete();
+        $product = Product::find($id);
+        if ($product === null) {
+            flash('error', 'Sản phẩm không tồn tại.');
+            return redirect(route('products.index'));
+        }
+        $product->delete();
         return redirect(route('products.index'));
     }
 

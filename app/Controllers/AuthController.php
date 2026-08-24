@@ -2,7 +2,7 @@
 
 namespace App\Controllers;
 
-use App\Models\Database\User;
+use App\Models\Csv\User;
 use Core\Controller;
 use Core\Http\Request;
 use Core\Http\Response;
@@ -81,6 +81,8 @@ class AuthController extends Controller
             'email' => $data['email'],
             'password' => $data['password'],
         ]);
+        $user->save();
+        User::commit();
 
         auth()->login($user);
 

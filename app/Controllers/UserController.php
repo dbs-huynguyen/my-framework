@@ -2,7 +2,7 @@
 
 namespace App\Controllers;
 
-use App\Models\Database\User;
+use App\Models\Csv\User;
 use Core\Controller;
 use Core\Http\Request;
 use Core\Http\Response;
@@ -11,7 +11,7 @@ class UserController extends Controller
 {
     public function index(Request $request): Response
     {
-        $users = User::whereIn('id', [1,2,3,4])->orderBy('id', 'DESC')->paginate(2);
+        $users = User::query()->paginate(1);
         return view('user.index', [
             'title' => 'Danh sách người dùng',
             'users' => $users,
@@ -43,10 +43,11 @@ class UserController extends Controller
             ],
         );
 
-        User::create([
+        $user = User::create([
             'name' => $data['name'],
-            'email' => str_replace(' ', '_', $data['email']) . time() . '@example.com',
+            'email' => $data['email'],
         ]);
+        $user->save();
 
         flash('success', 'Tạo user thành công!');
         return redirect(route('users.index'));
@@ -65,16 +66,23 @@ class UserController extends Controller
     {
         $newName = $request->input('name', 'DEFAULT');
         $user = User::find($id);
-        $user->update([
-            'name' => $newName,
-            'email' => str_replace(' ', '_', $newName) . time() . '@example.com',
-        ]);
+        if ($user === null) {
+            flash('error', 'Người dùng không tồn tại.');
+            return redirect(route('users.index'));
+        }
+        $user->name = $newName;
+        $user->email = str_replace(' ', '_', $newName) . time() . '@example.com';
+        $user->save();
         return redirect(route('users.index'));
     }
 
     public function destroy(Request $request, string $id): Response
     {
         $user = User::find($id);
+        if ($user === null) {
+            flash('error', 'Người dùng không tồn tại.');
+            return redirect(route('users.index'));
+        }
         $user->delete();
         return redirect(route('users.index'));
     }
